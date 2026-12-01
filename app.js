@@ -279,6 +279,9 @@ window.addEventListener(
     if (target && target.closest(".foot")) return;
     const d = Math.abs(e.deltaY) > Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
     if (Math.abs(d) < 4) return;
+    /* never trap the page's own scroll on short screens */
+    const pageScrolls = document.scrollingElement.scrollHeight - window.innerHeight > 4;
+    if (pageScrolls && !(target && target.closest(".stage"))) return;
     e.preventDefault();
     const now = Date.now();
     if (now < wheelLock) return;
