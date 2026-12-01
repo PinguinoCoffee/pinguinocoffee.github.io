@@ -12,34 +12,34 @@ const SEED = [
     html_url: "https://github.com/PinguinoCoffee/byheart",
     homepage: `${ORIGIN}/byheart/`,
     description:
-      "By Heart (free edition): memorize speeches, poems, verses and scripts. Every premium feature unlocked, no account.",
+      "Memorize speeches, poems, verses and scripts with ten recall games, spaced review, folders, chunking and deadlines. No account, no paywall.",
     language: "TypeScript",
     has_pages: true,
     pushed_at: "2026-12-01T13:44:44Z",
   },
   {
-    name: "BTR-Global",
-    html_url: "https://github.com/PinguinoCoffee/BTR-Global",
-    homepage: `${ORIGIN}/BTR-Global/`,
-    description: "",
-    language: "HTML",
-    has_pages: true,
-    pushed_at: "2026-11-12T19:33:28Z",
-  },
-  {
     name: "Broom-The-Room",
     html_url: "https://github.com/PinguinoCoffee/Broom-The-Room",
     homepage: `${ORIGIN}/Broom-The-Room/`,
-    description: "",
+    description: "Brooming the Room Simulator.",
     language: "HTML",
     has_pages: true,
     pushed_at: "2026-11-17T19:42:43Z",
   },
   {
+    name: "BTR-Global",
+    html_url: "https://github.com/PinguinoCoffee/BTR-Global",
+    homepage: `${ORIGIN}/BTR-Global/`,
+    description: "Global leaderboard for Broom The Room.",
+    language: "HTML",
+    has_pages: true,
+    pushed_at: "2026-11-12T19:33:28Z",
+  },
+  {
     name: "Calender",
     html_url: "https://github.com/PinguinoCoffee/Calender",
     homepage: `${ORIGIN}/Calender/`,
-    description: "",
+    description: "Calenduy — our calendar.",
     language: "HTML",
     has_pages: true,
     pushed_at: "2026-11-12T19:24:06Z",
@@ -50,16 +50,30 @@ const SEED = [
 const SKIP = new Set([".github", `${ORG.toLowerCase()}.github.io`]);
 const TITLES = { byheart: "By Heart" };
 
+/* Covers live in /covers. Any repo without one gets a generated one from its name. */
+const COVERS = {
+  byheart: "covers/byheart.jpg",
+  "broom-the-room": "covers/broom-the-room.jpg",
+  "btr-global": "covers/btr-global.jpg",
+  calender: "covers/calender.jpg",
+};
+
+const VISIBLE = 4; /* how many cards sit on each side of the centre */
+
 const deck = document.getElementById("deck");
-const empty = document.getElementById("empty");
 const countEl = document.getElementById("count");
 const statusEl = document.getElementById("status");
 const stampEl = document.getElementById("stamp");
 
 let sites = [];
 let cards = [];
-let active = 0;
+let n = 0;
+let total = 0;
+let base = 0;
+let cursor = 0;
 let wheelLock = 0;
+
+const mod = (v, m) => ((v % m) + m) % m;
 
 const titleOf = (name) => {
   if (TITLES[name]) return TITLES[name];
@@ -109,126 +123,196 @@ function toSites(repos) {
     }));
 }
 
-function build(list) {
-  sites = list;
-  cards = [];
-  deck.textContent = "";
+/* ---------- card ---------- */
 
-  if (!sites.length) {
-    empty.hidden = false;
-    countEl.textContent = "0 sites";
-    return;
+function coverFor(site) {
+  const cover = document.createElement("div");
+  cover.className = "cover";
+
+  const src = COVERS[site.name.toLowerCase()];
+  if (src) {
+    const img = document.createElement("img");
+    img.src = src;
+    img.alt = "";
+    img.loading = "lazy";
+    img.decoding = "async";
+    cover.append(img);
+  } else {
+    cover.classList.add("is-fallback");
+    cover.style.setProperty("--from", `hsl(${site.hue} 48% 56%)`);
+    cover.style.setProperty("--to", `hsl(${(site.hue + 42) % 360} 42% 22%)`);
+    const mono = document.createElement("span");
+    mono.className = "cover-mono";
+    mono.setAttribute("aria-hidden", "true");
+    mono.textContent = site.title.slice(0, 1).toUpperCase();
+    cover.append(mono);
   }
-  empty.hidden = true;
 
-  sites.forEach((site, i) => {
-    const a = document.createElement("a");
-    a.className = "card";
-    a.href = site.url;
-    a.rel = "noopener";
-    a.setAttribute("role", "listitem");
-    a.dataset.index = String(i);
-    a.setAttribute("aria-label", `${site.title} — open site`);
+  const top = document.createElement("div");
+  top.className = "card-top";
+  const idx = document.createElement("span");
+  idx.className = "idx";
+  const tag = document.createElement("span");
+  tag.className = "tag";
+  tag.textContent = site.language;
+  top.append(idx, tag);
+  cover.append(top);
 
-    const top = document.createElement("div");
-    top.className = "card-top";
-    const idx = document.createElement("span");
-    idx.className = "idx";
-    idx.textContent = String(i + 1).padStart(2, "0");
-    const tag = document.createElement("span");
-    tag.className = "tag";
-    tag.textContent = site.language;
-    top.append(idx, tag);
-
-    const art = document.createElement("div");
-    art.className = "card-art";
-    art.setAttribute("aria-hidden", "true");
-    art.textContent = site.title.slice(0, 1).toUpperCase();
-    art.style.background = `linear-gradient(150deg, hsl(${site.hue} 62% 78%), hsl(${(site.hue + 38) % 360} 70% 60%))`;
-
-    const h2 = document.createElement("h2");
-    h2.className = "card-title";
-    h2.textContent = site.title;
-
-    const desc = document.createElement("p");
-    desc.className = "card-desc";
-    desc.textContent = site.description || `A ${site.language.toLowerCase()} project from the ${ORG} collection.`;
-
-    const foot = document.createElement("div");
-    foot.className = "card-foot";
-    const meta = document.createElement("span");
-    meta.textContent = site.updated;
-    const go = document.createElement("span");
-    go.className = "go";
-    go.textContent = "open ↗";
-    foot.append(meta, go);
-
-    a.append(top, art, h2, desc, foot);
-    a.addEventListener("focus", () => {
-      const n = Number(a.dataset.index);
-      if (n !== active) setActive(n);
-    });
-    a.addEventListener("click", (e) => {
-      const n = Number(a.dataset.index);
-      if (n !== active) {
-        e.preventDefault();
-        setActive(n);
-      }
-    });
-
-    deck.append(a);
-    cards.push(a);
-  });
-
-  countEl.textContent = `${sites.length} ${sites.length === 1 ? "site" : "sites"}`;
-  active = Math.min(active, sites.length - 1);
-  layout();
+  return { cover, idx };
 }
 
-function layout() {
-  const n = cards.length;
+function makeCard(site, siteIndex) {
+  const a = document.createElement("a");
+  a.className = "card";
+  a.href = site.url;
+  a.rel = "noopener";
+  a.style.setProperty("--hue", String(site.hue));
+  a.setAttribute("aria-label", `${site.title} — open site`);
+
+  const { cover, idx } = coverFor(site);
+  idx.textContent = String(siteIndex + 1).padStart(2, "0");
+
+  const body = document.createElement("div");
+  body.className = "card-body";
+
+  const h2 = document.createElement("h2");
+  h2.className = "card-title";
+  h2.textContent = site.title;
+
+  const desc = document.createElement("p");
+  desc.className = "card-desc";
+  desc.textContent = site.description || `A ${site.language.toLowerCase()} project from the ${ORG} collection.`;
+
+  const foot = document.createElement("div");
+  foot.className = "card-foot";
+  const meta = document.createElement("span");
+  meta.textContent = site.updated;
+  const go = document.createElement("span");
+  go.className = "go";
+  go.textContent = "open ↗";
+  foot.append(meta, go);
+
+  body.append(h2, desc, foot);
+  a.append(cover, body);
+
+  a.addEventListener("focus", () => {
+    if (mod(Number(a.dataset.slot), n) !== mod(cursor, n)) goToSlot(Number(a.dataset.slot));
+  });
+
+  a.addEventListener("click", (e) => {
+    if (mod(Number(a.dataset.slot), n) !== mod(cursor, n)) {
+      e.preventDefault();
+      goToSlot(Number(a.dataset.slot));
+    }
+  });
+
+  return a;
+}
+
+/* ---------- build: enough copies that the ring never runs out on either side ---------- */
+
+function build(list) {
+  sites = list;
+  n = sites.length;
+  deck.textContent = "";
+  cards = [];
+
+  if (!n) {
+    countEl.textContent = "0 sites";
+    statusEl.textContent = "";
+    return;
+  }
+
+  const copies = Math.max(3, Math.ceil((VISIBLE * 2 + 1) / n) + 2);
+  base = Math.floor(copies / 2) * n;
+  cursor = base;
+
+  for (let c = 0; c < copies; c++) {
+    for (let i = 0; i < n; i++) {
+      const card = makeCard(sites[i], i);
+      card.dataset.slot = String(cards.length);
+      deck.append(card);
+      cards.push(card);
+    }
+  }
+
+  total = cards.length;
+  countEl.textContent = `${n} ${n === 1 ? "site" : "sites"}`;
+  layout(false);
+}
+
+/* ---------- layout ---------- */
+
+function layout(animate = true) {
+  if (!total) return;
+
   const wide = window.innerWidth > 900;
   const stepX = wide ? 232 : 178;
+  const activeSite = mod(cursor, n);
+
+  if (!animate) deck.classList.add("no-anim");
 
   cards.forEach((card, i) => {
-    const off = i - active;
+    const off = i - cursor;
     const dist = Math.abs(off);
     const dir = Math.sign(off);
     const x = off * stepX;
-    const y = Math.pow(dist, 1.55) * 6;
+    const y = Math.pow(Math.min(dist, 6), 1.55) * 6;
     const z = -Math.min(dist, 6) * 175;
     const rotY = dir * Math.min(dist, 4) * -21; /* edges bend back toward the centre */
     const rotZ = dir * Math.min(dist, 4) * 1.6;
     const scale = Math.max(0.6, 1 - dist * 0.075);
-    const visible = dist <= 4;
+    const visible = dist <= VISIBLE;
 
     card.style.transform = `translate3d(${x}px, ${y}px, ${z}px) rotateY(${rotY}deg) rotateZ(${rotZ}deg) scale(${scale})`;
     card.style.opacity = visible ? String(Math.max(0.22, 1 - dist * 0.19)) : "0";
     card.style.pointerEvents = visible ? "auto" : "none";
     card.style.zIndex = String(100 - dist);
     card.style.filter = dist === 0 ? "none" : `blur(${Math.min(dist * 0.7, 2)}px) brightness(${Math.max(0.5, 1 - dist * 0.16)})`;
-    card.classList.toggle("is-active", off === 0);
-    card.setAttribute("aria-current", off === 0 ? "true" : "false");
-    card.tabIndex = dist <= 2 ? 0 : -1;
-    if (off === 0) card.setAttribute("aria-label", `${sites[i].title}, ${sites[i].url} — open site`);
+
+    const isActive = off === 0;
+    card.classList.toggle("is-active", isActive);
+    card.setAttribute("aria-current", isActive ? "true" : "false");
+    card.setAttribute("aria-hidden", isActive ? "false" : "true");
+    card.tabIndex = isActive ? 0 : -1;
   });
 
-  if (n) statusEl.textContent = `${active + 1} of ${n}`;
+  if (!animate) {
+    void deck.offsetWidth;
+    deck.classList.remove("no-anim");
+  }
+
+  statusEl.textContent = `${activeSite + 1} of ${n}`;
 }
 
-function setActive(i) {
-  if (!cards.length) return;
-  const n = cards.length;
-  active = ((i % n) + n) % n;
-  layout();
+/* ---------- movement ---------- */
+
+function step(delta) {
+  if (!total) return;
+
+  /* rebase silently when the ring's edge is near: same site, identical picture */
+  if (cursor < VISIBLE || cursor >= total - VISIBLE) {
+    cursor = base + mod(cursor, n);
+    layout(false);
+  }
+
+  cursor += delta;
+  layout(true);
+}
+
+function goToSlot(slot) {
+  if (!total) return;
+  if (slot < VISIBLE || slot >= total - VISIBLE) {
+    cursor = base + mod(cursor, n);
+    layout(false);
+  }
+  if (slot === cursor) return;
+  cursor = slot;
+  layout(true);
 }
 
 function openActive() {
-  if (sites[active]) window.location.href = sites[active].url;
-}
-
-function step(delta) {
-  setActive(active + delta);
+  if (n) window.location.href = sites[mod(cursor, n)].url;
 }
 
 /* ---------- input: keys ---------- */
@@ -252,11 +336,11 @@ window.addEventListener("keydown", (e) => {
       break;
     case "Home":
       e.preventDefault();
-      setActive(0);
+      step(-mod(cursor - base, n) || -n);
       break;
     case "End":
       e.preventDefault();
-      setActive(cards.length - 1);
+      step(mod(base - cursor, n) || n);
       break;
     case "Enter":
       if (onControl) return;
@@ -311,7 +395,7 @@ document.getElementById("next").addEventListener("click", () => step(1));
 let resizeTimer = 0;
 window.addEventListener("resize", () => {
   clearTimeout(resizeTimer);
-  resizeTimer = setTimeout(layout, 90);
+  resizeTimer = setTimeout(() => layout(false), 90);
 });
 
 /* ---------- boot ---------- */

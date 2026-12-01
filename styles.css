@@ -165,7 +165,8 @@ main {
   margin-left: calc(var(--card-w) / -2);
   display: flex;
   flex-direction: column;
-  padding: 22px 22px 20px;
+  padding: 0;
+  overflow: hidden;
   border-radius: 22px;
   border: 1px solid var(--line);
   background:
@@ -214,20 +215,73 @@ main {
   box-shadow: 0 0 0 2px rgba(244, 236, 226, 0.55), 0 40px 70px -34px #000;
 }
 
+/* ---------- cover ---------- */
+
+.cover {
+  position: relative;
+  flex: 0 0 auto;
+  height: 174px;
+  overflow: hidden;
+  background: #171210;
+}
+
+.cover img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scale(1.03);
+  filter: saturate(0.9) brightness(0.9);
+  transition: transform 900ms var(--ease), filter 600ms ease;
+}
+
+.card.is-active .cover img { filter: saturate(1.02) brightness(1); }
+.card:hover .cover img { transform: scale(1.07); }
+
+.cover::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(180deg, rgba(9, 7, 6, 0.62) 0%, rgba(9, 7, 6, 0) 40%, rgba(9, 7, 6, 0.5) 100%);
+}
+
+.cover.is-fallback {
+  background: linear-gradient(150deg, var(--from, #6b5a4a), var(--to, #201814));
+}
+
+.cover-mono {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-family: "Space Grotesk", sans-serif;
+  font-size: 74px;
+  font-weight: 700;
+  letter-spacing: -0.05em;
+  color: #f4ece2;
+  opacity: 0.82;
+  transform: translateY(6px);
+}
+
 .card-top {
+  position: absolute;
+  inset: 12px 13px auto;
+  z-index: 2;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  font-size: 11px;
+  font-size: 10px;
   letter-spacing: 0.16em;
   text-transform: uppercase;
-  color: var(--dim);
+  color: var(--cream);
 }
 
 .card-top .idx {
   font-variant-numeric: tabular-nums;
-  color: var(--muted);
+  color: rgba(244, 236, 226, 0.72);
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.7);
 }
 
 .tag {
@@ -236,41 +290,36 @@ main {
   gap: 6px;
   padding: 4px 9px;
   border-radius: 999px;
-  border: 1px solid var(--line);
+  border: 1px solid rgba(244, 236, 226, 0.18);
   font-size: 10px;
   letter-spacing: 0.12em;
-  color: var(--muted);
-  background: rgba(255, 255, 255, 0.03);
+  color: var(--cream);
+  background: rgba(12, 9, 8, 0.5);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
 }
 
-.card-art {
-  margin: 24px 0 0;
-  width: 52px;
-  height: 52px;
-  border-radius: 15px;
-  display: grid;
-  place-items: center;
-  font-family: "Space Grotesk", sans-serif;
-  font-size: 21px;
-  font-weight: 700;
-  letter-spacing: -0.03em;
-  color: #100b08;
-  box-shadow: 0 12px 24px -14px #000, inset 0 1px 0 rgba(255, 255, 255, 0.4);
+.card-body {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  padding: 14px 19px 15px;
 }
 
 .card-title {
-  margin: 18px 0 0;
+  margin: 0;
   font-family: "Space Grotesk", sans-serif;
-  font-size: 26px;
-  line-height: 1.08;
+  font-size: 24px;
+  line-height: 1.1;
   letter-spacing: -0.032em;
   font-weight: 600;
   overflow-wrap: anywhere;
 }
 
 .card-desc {
-  margin: 10px 0 0;
-  font-size: 13px;
+  margin: 8px 0 0;
+  font-size: 12.5px;
   line-height: 1.5;
   color: var(--muted);
   display: -webkit-box;
@@ -369,15 +418,6 @@ kbd {
   color: var(--dim);
 }
 
-.empty {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  color: var(--muted);
-  font-size: 14px;
-}
-
 /* ---------- footer ---------- */
 
 .foot {
@@ -402,11 +442,18 @@ kbd {
   :root { --card-w: 250px; --card-h: 350px; }
   .note { display: none; }
   .intro p { max-width: 30ch; }
-  .card-title { font-size: 23px; }
-  .card-art { margin-top: 18px; width: 46px; height: 46px; font-size: 19px; }
+  .card-title { font-size: 21px; }
+  .cover { height: 148px; }
+  .cover-mono { font-size: 62px; }
+  .card-body { padding: 12px 16px 14px; }
   .stage { height: calc(var(--card-h) + 60px); }
 }
 
+.no-anim .card,
+.no-anim .cover img {
+  transition: none !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .card, .card::after, .go, .arrow { transition-duration: 1ms !important; }
+  .card, .card::after, .go, .arrow, .cover img { transition-duration: 1ms !important; }
 }
